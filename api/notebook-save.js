@@ -9,9 +9,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // -----------------------------------------
     // Read session cookie
-    // -----------------------------------------
 
     const cookieHeader = req.headers.cookie || "";
 
