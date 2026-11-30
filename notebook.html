@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+
+    <title>Smart Notebook | LearningRoom</title>
+
+    <meta
+      name="description"
+      content="Save and revisit your handwritten LearningRoom notebook pages."
+    />
+
+    <link rel="stylesheet" href="css/style.css" />
+
+    <style>
+      .notebook-page {
+        min-height: calc(100vh - 160px);
+        padding: 50px 20px;
+      }
+
+      .notebook-container {
+        max-width: 900px;
+        margin: 0 auto;
+      }
+
+      .notebook-card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 40px;
+        box-shadow: 0 10px 35px rgba(23, 60, 114, 0.12);
+        text-align: center;
+      }
+
+      .notebook-icon {
+        font-size: 60px;
+        margin-bottom: 15px;
+      }
+
+      .notebook-card h1 {
+        margin: 0 0 10px;
+        color: #173c72;
+      }
+
+      .notebook-subtitle {
+        color: #666;
+        line-height: 1.7;
+        margin-bottom: 30px;
+      }
+
+      .notebook-info {
+        background: #f5f9ff;
+        border-radius: 14px;
+        padding: 18px;
+        margin-bottom: 25px;
+      }
+
+      .notebook-info strong {
+        color: #173c72;
+      }
+
+      .notebook-login-message {
+        color: #666;
+        margin-bottom: 20px;
+      }
+
+      .notebook-button {
+        display: inline-block;
+        padding: 13px 28px;
+        border-radius: 10px;
+        background: #173c72;
+        color: #ffffff;
+        text-decoration: none;
+        font-weight: 600;
+        border: none;
+        cursor: pointer;
+        font-size: 15px;
+      }
+
+      .notebook-button:hover {
+        opacity: 0.94;
+      }
+
+      .notebook-button.secondary {
+        background: #19b8e6;
+      }
+
+      .notebook-actions {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+      }
+
+      .notebook-status {
+        margin-top: 20px;
+        color: #666;
+      }
+
+      .customer-name {
+        color: #173c72;
+        font-weight: 700;
+      }
+
+      @media (max-width: 600px) {
+        .notebook-page {
+          padding: 30px 15px;
+        }
+
+        .notebook-card {
+          padding: 28px 20px;
+        }
+
+        .notebook-icon {
+          font-size: 50px;
+        }
+
+        .notebook-actions {
+          flex-direction: column;
+        }
+
+        .notebook-button {
+          width: 100%;
+          box-sizing: border-box;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="navbar"></div>
+
+    <main class="notebook-page">
+      <div class="notebook-container">
+
+        <section class="notebook-card">
+
+          <div class="notebook-icon">📖</div>
+
+          <h1>LearningRoom Smart Notebook</h1>
+
+          <p class="notebook-subtitle">
+            Write in your reusable notebook, scan your page and
+            keep your notes safely stored in LearningRoom.
+          </p>
+
+          <div class="notebook-info">
+            <strong>Notebook:</strong>
+            <span id="notebookCode">Loading...</span>
+          </div>
+
+          <!-- Not logged in -->
+          <div id="loginSection" style="display: none;">
+
+            <p class="notebook-login-message">
+              Please login to save and view your notebook pages.
+            </p>
+
+            <a
+              id="loginButton"
+              href="login.html"
+              class="notebook-button"
+            >
+              Login to Continue
+            </a>
+
+          </div>
+
+          <!-- Logged in -->
+          <div id="loggedInSection" style="display: none;">
+
+            <p class="notebook-status">
+              Welcome,
+              <span id="customerName" class="customer-name"></span>
+            </p>
+
+            <div class="notebook-actions">
+
+              <button
+                type="button"
+                id="scanPageButton"
+                class="notebook-button secondary"
+              >
+                📷 Scan Notebook Page
+              </button>
+
+              <button
+                type="button"
+                id="viewNotesButton"
+                class="notebook-button"
+              >
+                📅 View My Notes
+              </button>
+
+            </div>
+
+          </div>
+
+          <div id="statusMessage" class="notebook-status"></div>
+
+        </section>
+
+      </div>
+    </main>
+
+    <div id="footer"></div>
+
+    <script src="js/script.js"></script>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", async () => {
+
+        const params = new URLSearchParams(window.location.search);
+
+        const notebookCode =
+          params.get("book") || "Not specified";
+
+        const notebookCodeElement =
+          document.getElementById("notebookCode");
+
+        const loginSection =
+          document.getElementById("loginSection");
+
+        const loggedInSection =
+          document.getElementById("loggedInSection");
+
+        const customerName =
+          document.getElementById("customerName");
+
+        const statusMessage =
+          document.getElementById("statusMessage");
+
+        const loginButton =
+          document.getElementById("loginButton");
+
+        const scanPageButton =
+          document.getElementById("scanPageButton");
+
+        const viewNotesButton =
+          document.getElementById("viewNotesButton");
+
+
+        notebookCodeElement.textContent = notebookCode;
+
+
+        /*
+         * Preserve the current notebook URL.
+         *
+         * After login, login.html will return the
+         * customer to this page.
+         */
+
+        const returnUrl =
+          window.location.pathname +
+          window.location.search;
+
+
+        loginButton.href =
+          "login.html?redirect=" +
+          encodeURIComponent(returnUrl);
+
+
+        /*
+         * Check existing LearningRoom session
+         */
+
+        try {
+
+          const response = await fetch("/api/session", {
+            method: "GET",
+            credentials: "include"
+          });
+
+
+          if (!response.ok) {
+
+            loginSection.style.display = "block";
+
+            return;
+          }
+
+
+          const data = await response.json();
+
+
+          if (!data.success || !data.customer) {
+
+            loginSection.style.display = "block";
+
+            return;
+          }
+
+
+          /*
+           * Customer is logged in
+           */
+
+          loggedInSection.style.display = "block";
+
+          customerName.textContent =
+            data.customer.name;
+
+
+          /*
+           * Scan button
+           *
+           * We will create scan.html in the
+           * next phase.
+           */
+
+          scanPageButton.addEventListener("click", () => {
+
+            window.location.href =
+              "scan.html?book=" +
+              encodeURIComponent(notebookCode);
+
+          });
+
+
+          /*
+           * Notes history
+           */
+
+          viewNotesButton.addEventListener("click", () => {
+
+            window.location.href =
+              "my-notes.html?book=" +
+              encodeURIComponent(notebookCode);
+
+          });
+
+
+        } catch (error) {
+
+          console.error(
+            "Notebook session check error:",
+            error
+          );
+
+          loginSection.style.display = "block";
+
+          statusMessage.textContent =
+            "Unable to check login status. Please try again.";
+
+        }
+
+      });
+    </script>
+
+  </body>
+</html>

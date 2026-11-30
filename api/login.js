@@ -88,7 +88,7 @@ module.exports = async function handler(req, res) {
 
     // Session expires in 7 days
     const expiresAt = new Date(
-      Date.now() + 7 * 24 * 60 * 60 * 1000
+      Date.now() + 1 * 24 * 60 * 60 * 1000
     );
 
     // Save session in database
