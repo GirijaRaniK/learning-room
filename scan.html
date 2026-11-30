@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Scan Notebook Page | LearningRoom</title>
+
+    <link rel="stylesheet" href="css/style.css" />
+
+    <style>
+      .scan-page {
+        min-height: calc(100vh - 160px);
+        padding: 40px 20px;
+      }
+
+      .scan-container {
+        max-width: 800px;
+        margin: 0 auto;
+      }
+
+      .scan-card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 30px;
+        box-shadow: 0 10px 35px rgba(23, 60, 114, 0.12);
+        text-align: center;
+      }
+
+      .scan-card h1 {
+        color: #173c72;
+        margin-bottom: 10px;
+      }
+
+      .scan-info {
+        background: #f5f9ff;
+        padding: 15px;
+        border-radius: 12px;
+        margin-bottom: 25px;
+      }
+
+      .scan-info strong {
+        color: #173c72;
+      }
+
+      .camera-container {
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto 20px;
+        background: #111;
+        border-radius: 15px;
+        overflow: hidden;
+      }
+
+      #camera {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      #preview {
+        display: none;
+        width: 100%;
+        height: auto;
+        border-radius: 15px;
+      }
+
+      .scan-actions {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .scan-button {
+        padding: 13px 25px;
+        border: none;
+        border-radius: 10px;
+        background: #173c72;
+        color: white;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .scan-button.secondary {
+        background: #19b8e6;
+      }
+
+      .scan-button.back {
+        background: #777;
+      }
+
+      .scan-button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .scan-status {
+        margin-top: 20px;
+        color: #666;
+      }
+
+      @media (max-width: 600px) {
+        .scan-page {
+          padding: 25px 15px;
+        }
+
+        .scan-card {
+          padding: 22px 15px;
+        }
+
+        .scan-actions {
+          flex-direction: column;
+        }
+
+        .scan-button {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+
+    <div id="navbar"></div>
+
+    <main class="scan-page">
+      <div class="scan-container">
+
+        <section class="scan-card">
+
+          <h1>📷 Scan Notebook Page</h1>
+
+          <div class="scan-info">
+            <strong>Notebook:</strong>
+            <span id="notebookCode">Loading...</span>
+          </div>
+
+          <div class="camera-container">
+
+            <video
+              id="camera"
+              autoplay
+              playsinline
+              muted
+            ></video>
+
+            <canvas
+              id="canvas"
+              style="display: none;"
+            ></canvas>
+
+            <img
+              id="preview"
+              alt="Captured notebook page"
+            />
+
+          </div>
+
+          <div class="scan-actions">
+
+            <button
+              type="button"
+              id="captureButton"
+              class="scan-button"
+            >
+              📸 Capture Page
+            </button>
+
+            <button
+              type="button"
+              id="retakeButton"
+              class="scan-button secondary"
+              style="display: none;"
+            >
+              🔄 Retake
+            </button>
+
+            <button
+              type="button"
+              id="backButton"
+              class="scan-button back"
+            >
+              ← Back
+            </button>
+
+          </div>
+
+          <div
+            id="statusMessage"
+            class="scan-status"
+          ></div>
+
+        </section>
+
+      </div>
+    </main>
+
+    <div id="footer"></div>
+
+    <script src="js/script.js"></script>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", async () => {
+
+        const params = new URLSearchParams(window.location.search);
+
+        const notebookCode =
+          params.get("book") || "";
+
+        document.getElementById("notebookCode").textContent =
+          notebookCode || "Not specified";
+
+        const camera =
+          document.getElementById("camera");
+
+        const canvas =
+          document.getElementById("canvas");
+
+        const preview =
+          document.getElementById("preview");
+
+        const captureButton =
+          document.getElementById("captureButton");
+
+        const retakeButton =
+          document.getElementById("retakeButton");
+
+        const backButton =
+          document.getElementById("backButton");
+
+        const statusMessage =
+          document.getElementById("statusMessage");
+
+        let cameraStream = null;
+
+
+        // -------------------------------------------------
+        // Check login
+        // -------------------------------------------------
+
+        try {
+
+          const response = await fetch(
+            "/api/session",
+            {
+              method: "GET",
+              credentials: "include"
+            }
+          );
+
+          if (!response.ok) {
+
+            const returnUrl =
+              window.location.pathname +
+              window.location.search;
+
+            window.location.href =
+              "login.html?redirect=" +
+              encodeURIComponent(returnUrl);
+
+            return;
+          }
+
+        } catch (error) {
+
+          console.error(
+            "Session check error:",
+            error
+          );
+
+          statusMessage.textContent =
+            "Unable to verify login.";
+
+          return;
+        }
+
+
+        // -------------------------------------------------
+        // Start camera
+        // -------------------------------------------------
+
+        try {
+
+          cameraStream =
+            await navigator.mediaDevices.getUserMedia({
+              video: {
+                facingMode: {
+                  ideal: "environment"
+                }
+              },
+              audio: false
+            });
+
+          camera.srcObject =
+            cameraStream;
+
+          statusMessage.textContent =
+            "Point your camera at the notebook page.";
+
+        } catch (error) {
+
+          console.error(
+            "Camera error:",
+            error
+          );
+
+          statusMessage.textContent =
+            "Unable to access camera. Please allow camera permission.";
+
+          captureButton.disabled = true;
+        }
+
+
+        // -------------------------------------------------
+        // Capture page
+        // -------------------------------------------------
+
+        captureButton.addEventListener(
+          "click",
+          () => {
+
+            if (!camera.videoWidth) {
+
+              statusMessage.textContent =
+                "Camera is not ready yet.";
+
+              return;
+            }
+
+            canvas.width =
+              camera.videoWidth;
+
+            canvas.height =
+              camera.videoHeight;
+
+            const context =
+              canvas.getContext("2d");
+
+            context.drawImage(
+              camera,
+              0,
+              0,
+              canvas.width,
+              canvas.height
+            );
+
+            const imageData =
+              canvas.toDataURL(
+                "image/jpeg",
+                0.9
+              );
+
+            preview.src =
+              imageData;
+
+            camera.style.display =
+              "none";
+
+            preview.style.display =
+              "block";
+
+            captureButton.style.display =
+              "none";
+
+            retakeButton.style.display =
+              "inline-block";
+
+            statusMessage.textContent =
+              "Page captured successfully.";
+
+            if (cameraStream) {
+
+              cameraStream
+                .getTracks()
+                .forEach(track => track.stop());
+
+            }
+
+          }
+        );
+
+
+        // -------------------------------------------------
+        // Retake
+        // -------------------------------------------------
+
+        retakeButton.addEventListener(
+          "click",
+          async () => {
+
+            preview.style.display =
+              "none";
+
+            camera.style.display =
+              "block";
+
+            captureButton.style.display =
+              "inline-block";
+
+            retakeButton.style.display =
+              "none";
+
+            statusMessage.textContent =
+              "Starting camera...";
+
+            try {
+
+              cameraStream =
+                await navigator.mediaDevices.getUserMedia({
+                  video: {
+                    facingMode: {
+                      ideal: "environment"
+                    }
+                  },
+                  audio: false
+                });
+
+              camera.srcObject =
+                cameraStream;
+
+              statusMessage.textContent =
+                "Point your camera at the notebook page.";
+
+            } catch (error) {
+
+              console.error(
+                "Camera error:",
+                error
+              );
+
+              statusMessage.textContent =
+                "Unable to restart camera.";
+            }
+
+          }
+        );
+
+
+        // -------------------------------------------------
+        // Back
+        // -------------------------------------------------
+
+        backButton.addEventListener(
+          "click",
+          () => {
+
+            if (cameraStream) {
+
+              cameraStream
+                .getTracks()
+                .forEach(track => track.stop());
+
+            }
+
+            window.location.href =
+              "notebook.html?book=" +
+              encodeURIComponent(notebookCode);
+
+          }
+        );
+
+      });
+    </script>
+
+  </body>
+</html>
