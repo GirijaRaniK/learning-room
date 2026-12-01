@@ -23,6 +23,7 @@ module.exports = async function handler(req, res) {
           cookies[name] =
             valueParts.join("=");
         }
+
       });
 
 
@@ -31,7 +32,7 @@ module.exports = async function handler(req, res) {
 
 
     // =====================================================
-    // No session
+    // Validate session
     // =====================================================
 
     if (!sessionToken) {
@@ -43,10 +44,6 @@ module.exports = async function handler(req, res) {
 
     }
 
-
-    // =====================================================
-    // Validate session + get customer
-    // =====================================================
 
     const sessions = await sql`
       SELECT
@@ -73,19 +70,80 @@ module.exports = async function handler(req, res) {
     }
 
 
-    const customer =
-      sessions[0];
-
     const userId =
-      customer.customer_id;
+      sessions[0].customer_id;
 
 
     // =====================================================
     // GET
-    // Load user's notes
     // =====================================================
 
     if (req.method === "GET") {
+
+      const noteId =
+        req.query?.id;
+
+
+      // ---------------------------------------------------
+      // GET ONE NOTE
+      // /api/notes?id=1
+      // ---------------------------------------------------
+
+      if (noteId) {
+
+        const notes = await sql`
+          SELECT
+            id,
+            title,
+            created_at,
+            updated_at
+          FROM user_notes
+          WHERE id = ${noteId}
+            AND user_id = ${userId}
+          LIMIT 1
+        `;
+
+
+        if (notes.length === 0) {
+
+          return res.status(404).json({
+            success: false,
+            message: "Note not found."
+          });
+
+        }
+
+
+        const pages = await sql`
+          SELECT
+            id,
+            note_id,
+            page_number,
+            image_url,
+            ocr_text,
+            created_at,
+            updated_at
+          FROM note_pages
+          WHERE note_id = ${noteId}
+            AND user_id = ${userId}
+          ORDER BY
+            page_number ASC,
+            id ASC
+        `;
+
+
+        return res.status(200).json({
+          success: true,
+          note: notes[0],
+          pages: pages
+        });
+
+      }
+
+
+      // ---------------------------------------------------
+      // GET ALL NOTES
+      // ---------------------------------------------------
 
       const notes = await sql`
         SELECT
@@ -205,11 +263,8 @@ module.exports = async function handler(req, res) {
 
     return res.status(500).json({
       success: false,
-      message: "Unable to process notes request.",
-      error:
-        process.env.NODE_ENV === "development"
-          ? error.message
-          : undefined
+      message:
+        "Unable to process notes request."
     });
 
   }
