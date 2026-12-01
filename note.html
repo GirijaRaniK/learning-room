@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>My Note - LearningRoom</title>
+
+    <link
+        rel="stylesheet"
+        href="css/style.css"
+    >
+
+    <style>
+
+        .note-page-container {
+            max-width: 1100px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .note-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .note-title-section h1 {
+            margin: 0 0 8px;
+        }
+
+        .note-title-section p {
+            margin: 0;
+            color: #666;
+        }
+
+        .capture-button {
+            border: none;
+            border-radius: 10px;
+            padding: 12px 20px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .back-button {
+            display: inline-block;
+            margin-bottom: 20px;
+            text-decoration: none;
+        }
+
+        .pages-section {
+            margin-top: 30px;
+        }
+
+        .pages-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .page-card {
+            border-radius: 12px;
+            padding: 15px;
+            overflow: hidden;
+        }
+
+        .page-card img {
+            width: 100%;
+            display: block;
+            border-radius: 8px;
+        }
+
+        .page-number {
+            margin-top: 10px;
+            font-weight: 600;
+        }
+
+        .empty-pages {
+            text-align: center;
+            padding: 50px 20px;
+        }
+
+        .empty-pages-icon {
+            font-size: 50px;
+            margin-bottom: 15px;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 20px;
+        }
+
+        @media (max-width: 700px) {
+
+            .note-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .capture-button {
+                width: 100%;
+            }
+
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <!-- Navbar -->
+    <div id="navbar"></div>
+
+
+    <main class="note-page-container">
+
+        <a
+            href="/notes.html"
+            class="back-button"
+        >
+            ← Back to My Notes
+        </a>
+
+
+        <div
+            id="statusMessage"
+            class="status-message"
+        >
+            Loading note...
+        </div>
+
+
+        <section
+            id="noteContent"
+            style="display:none;"
+        >
+
+            <div class="note-header">
+
+                <div class="note-title-section">
+
+                    <h1 id="noteTitle">
+                        My Note
+                    </h1>
+
+                    <p id="noteInfo">
+                        0 pages
+                    </p>
+
+                </div>
+
+
+                <button
+                    type="button"
+                    id="captureButton"
+                    class="capture-button"
+                >
+                    📷 Capture New Page
+                </button>
+
+            </div>
+
+
+            <section class="pages-section">
+
+                <h2>
+                    Captured Pages
+                </h2>
+
+                <div
+                    id="pagesGrid"
+                    class="pages-grid"
+                ></div>
+
+            </section>
+
+        </section>
+
+    </main>
+
+
+    <!-- Footer -->
+    <div id="footer"></div>
+
+
+    <script src="js/script.js"></script>
+
+
+    <script>
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            async () => {
+
+                const statusMessage =
+                    document.getElementById(
+                        "statusMessage"
+                    );
+
+                const noteContent =
+                    document.getElementById(
+                        "noteContent"
+                    );
+
+                const noteTitle =
+                    document.getElementById(
+                        "noteTitle"
+                    );
+
+                const noteInfo =
+                    document.getElementById(
+                        "noteInfo"
+                    );
+
+                const pagesGrid =
+                    document.getElementById(
+                        "pagesGrid"
+                    );
+
+                const captureButton =
+                    document.getElementById(
+                        "captureButton"
+                    );
+
+
+                // ==========================================
+                // Get note ID
+                // ==========================================
+
+                const params =
+                    new URLSearchParams(
+                        window.location.search
+                    );
+
+                const noteId =
+                    params.get("id");
+
+
+                if (!noteId) {
+
+                    statusMessage.textContent =
+                        "Invalid note.";
+
+                    return;
+                }
+
+
+                // ==========================================
+                // Check login
+                // ==========================================
+
+                try {
+
+                    const sessionResponse =
+                        await fetch(
+                            "/api/session",
+                            {
+                                method: "GET",
+                                credentials: "include",
+                                cache: "no-store"
+                            }
+                        );
+
+
+                    if (!sessionResponse.ok) {
+
+                        window.location.replace(
+                            "/login.html?redirect=" +
+                            encodeURIComponent(
+                                window.location.pathname +
+                                window.location.search
+                            )
+                        );
+
+                        return;
+                    }
+
+
+                    const sessionData =
+                        await sessionResponse.json();
+
+
+                    if (
+                        !sessionData.success ||
+                        !sessionData.customer
+                    ) {
+
+                        window.location.replace(
+                            "/login.html?redirect=" +
+                            encodeURIComponent(
+                                window.location.pathname +
+                                window.location.search
+                            )
+                        );
+
+                        return;
+                    }
+
+
+                } catch (error) {
+
+                    console.error(
+                        "Session error:",
+                        error
+                    );
+
+                    window.location.replace(
+                        "/login.html?redirect=" +
+                        encodeURIComponent(
+                            window.location.pathname +
+                            window.location.search
+                        )
+                    );
+
+                    return;
+                }
+
+
+                // ==========================================
+                // Load note
+                // ==========================================
+
+                try {
+
+                    const response =
+                        await fetch(
+                            "/api/notes?id=" +
+                            encodeURIComponent(noteId),
+                            {
+                                method: "GET",
+                                credentials: "include",
+                                cache: "no-store"
+                            }
+                        );
+
+
+                    if (!response.ok) {
+
+                        throw new Error(
+                            "Unable to load note."
+                        );
+                    }
+
+
+                    const data =
+                        await response.json();
+
+
+                    if (
+                        !data.success ||
+                        !data.note
+                    ) {
+
+                        throw new Error(
+                            data.message ||
+                            "Note not found."
+                        );
+                    }
+
+
+                    // ======================================
+                    // Display note
+                    // ======================================
+
+                    noteTitle.textContent =
+                        data.note.title;
+
+
+                    const pages =
+                        Array.isArray(data.pages)
+                            ? data.pages
+                            : [];
+
+
+                    noteInfo.textContent =
+                        pages.length +
+                        (
+                            pages.length === 1
+                                ? " page"
+                                : " pages"
+                        );
+
+
+                    // ======================================
+                    // Display pages
+                    // ======================================
+
+                    if (pages.length === 0) {
+
+                        pagesGrid.innerHTML = `
+                            <div class="empty-pages">
+
+                                <div
+                                    class="empty-pages-icon"
+                                >
+                                    📖
+                                </div>
+
+                                <h3>
+                                    No pages captured yet
+                                </h3>
+
+                                <p>
+                                    Capture your first
+                                    handwritten page.
+                                </p>
+
+                            </div>
+                        `;
+
+                    } else {
+
+                        pagesGrid.innerHTML =
+                            pages.map(
+                                (page) => {
+
+                                    return `
+                                        <div
+                                            class="page-card"
+                                        >
+
+                                            ${
+                                                page.image_url
+                                                    ? `
+                                                        <img
+                                                            src="${escapeHtml(
+                                                                page.image_url
+                                                            )}"
+                                                            alt="Page ${page.page_number || ""}"
+                                                        >
+                                                    `
+                                                    : ""
+                                            }
+
+                                            <div
+                                                class="page-number"
+                                            >
+                                                Page ${
+                                                    page.page_number ||
+                                                    ""
+                                                }
+                                            </div>
+
+                                        </div>
+                                    `;
+
+                                }
+                            ).join("");
+
+                    }
+
+
+                    statusMessage.style.display =
+                        "none";
+
+                    noteContent.style.display =
+                        "block";
+
+
+                    // ======================================
+                    // Capture page
+                    // ======================================
+
+                    captureButton.addEventListener(
+                        "click",
+                        () => {
+
+                            window.location.href =
+                                "/scan.html?noteId=" +
+                                encodeURIComponent(
+                                    noteId
+                                );
+
+                        }
+                    );
+
+
+                } catch (error) {
+
+                    console.error(
+                        "Note loading error:",
+                        error
+                    );
+
+                    statusMessage.textContent =
+                        "Unable to load this note.";
+
+                }
+
+            }
+        );
+
+
+        // ===============================================
+        // HTML escaping
+        // ===============================================
+
+        function escapeHtml(value) {
+
+            return String(value)
+                .replace(
+                    /&/g,
+                    "&amp;"
+                )
+                .replace(
+                    /</g,
+                    "&lt;"
+                )
+                .replace(
+                    />/g,
+                    "&gt;"
+                )
+                .replace(
+                    /"/g,
+                    "&quot;"
+                )
+                .replace(
+                    /'/g,
+                    "&#039;"
+                );
+
+        }
+
+    </script>
+
+</body>
+
+</html>
