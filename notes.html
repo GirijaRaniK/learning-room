@@ -1,28 +1,3 @@
-async function checkLogin() {
-    try {
-        const response = await fetch("/api/session", {
-            credentials: "include"
-        });
-
-        if (!response.ok) {
-            window.location.href =
-                "login.html?redirect=" +
-                encodeURIComponent("notes.html");
-            return false;
-        }
-
-        return true;
-
-    } catch (error) {
-        console.error("Session check error:", error);
-
-        window.location.href =
-            "login.html?redirect=" +
-            encodeURIComponent("notes.html");
-
-        return false;
-    }
-}
 <!doctype html>
 <html lang="en">
 
@@ -177,7 +152,7 @@ async function checkLogin() {
                     <p>Create, capture and manage your handwritten notes.</p>
                 </div>
                 <button class="new-note-button" onclick="createNewNote()">+ Create New Note
-                <!-- <button type="button" id="newNoteButton" class="new-note-button"> -->
+                    <!-- <button type="button" id="newNoteButton" class="new-note-button"> -->
                 </button>
             </div>
 
@@ -195,6 +170,31 @@ async function checkLogin() {
     <script src="js/script.js"></script>
 
     <script>
+        async function checkLogin() {
+            try {
+                const response = await fetch("/api/session", {
+                    credentials: "include"
+                });
+
+                if (!response.ok) {
+                    window.location.href =
+                        "login.html?redirect=" +
+                        encodeURIComponent("notes.html");
+                    return false;
+                }
+
+                return true;
+
+            } catch (error) {
+                console.error("Session check error:", error);
+
+                window.location.href =
+                    "login.html?redirect=" +
+                    encodeURIComponent("notes.html");
+
+                return false;
+            }
+        }
         document.addEventListener("DOMContentLoaded", async () => {
 
             const notesGrid =
